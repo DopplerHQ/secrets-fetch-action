@@ -17487,10 +17487,11 @@ async function _fetch(dopplerToken, dopplerProject, dopplerConfig, apiDomain) {
 			},
 			timeout: REQUEST_TIMEOUT
 		}, (res) => {
-			let payload = "";
-			res.on("data", (data) => payload += data);
+			const chunks = [];
+			res.on("data", (data) => chunks.push(Buffer.from(data)));
 			res.on("error", (error) => reject(/* @__PURE__ */ new Error(`Doppler API Error: ${error}`)));
 			res.on("end", () => {
+				const payload = Buffer.concat(chunks).toString("utf8");
 				if (res.statusCode === 200) resolve(JSON.parse(payload).secrets);
 				else try {
 					reject(new DopplerApiError(`Doppler API Error: ${JSON.parse(payload).messages.join(" ")}`, res.statusCode, parseRetryAfter(res.headers["retry-after"])));
@@ -17530,10 +17531,11 @@ async function _oidcAuth(identityId, oidcToken, apiDomain) {
 			method: "POST",
 			timeout: REQUEST_TIMEOUT
 		}, (res) => {
-			let payload = "";
-			res.on("data", (data) => payload += data);
+			const chunks = [];
+			res.on("data", (data) => chunks.push(Buffer.from(data)));
 			res.on("error", (error) => reject(/* @__PURE__ */ new Error(`Doppler API Error: ${error}`)));
 			res.on("end", () => {
+				const payload = Buffer.concat(chunks).toString("utf8");
 				if (res.statusCode === 200) resolve(JSON.parse(payload).token);
 				else try {
 					reject(new DopplerApiError(`Doppler API Error: ${JSON.parse(payload).messages.join(" ")}`, res.statusCode, parseRetryAfter(res.headers["retry-after"])));
