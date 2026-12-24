@@ -744,4 +744,63 @@ describe("Doppler API Client", () => {
       assert.deepStrictEqual(result, mockSecrets);
     });
   });
+
+  describe("Multi-byte characters split across chunks", () => {
+    // Sends the body as two Buffers, splitting it inside the first byte sequence of `character`
+    function mockSplitResponse(statusCode, body, character) {
+      const bytes = Buffer.from(body);
+      const splitAt = bytes.indexOf(Buffer.from(character)) + 1;
+      const mockResponse = {
+        statusCode,
+        statusMessage: "Error",
+        headers: { "content-type": "application/json" },
+        on: (event, handler) => {
+          if (event === "data") {
+            handler(bytes.subarray(0, splitAt));
+            handler(bytes.subarray(splitAt));
+          } else if (event === "end") {
+            handler();
+          }
+          return mockResponse;
+        },
+      };
+      return (_url, _options, callback) => {
+        callback(mockResponse);
+        return { on: () => {}, write: () => {}, end: () => {} };
+      };
+    }
+
+    it("fetch() should return a secret whose character is split across chunks unchanged", async () => {
+      const mockSecrets = { KEY: { computed: "café 日本 🔑", computedVisibility: "masked" } };
+      mock.method(https, 'get', mockSplitResponse(200, JSON.stringify({ secrets: mockSecrets }), "🔑"));
+
+      const result = await fetch("dp.st.test", null, null, "api.doppler.com");
+      assert.deepStrictEqual(result, mockSecrets);
+    });
+
+    it("fetch() should return an error message whose character is split across chunks unchanged", async () => {
+      mock.method(https, 'get', mockSplitResponse(403, JSON.stringify({ messages: ["Accès refusé"] }), "è"));
+
+      await assert.rejects(
+        async () => await fetch("dp.st.test", null, null, "api.doppler.com", { maxAttempts: 1 }),
+        { message: "Doppler API Error: Accès refusé" }
+      );
+    });
+
+    it("oidcAuth() should return a token whose character is split across chunks unchanged", async () => {
+      mock.method(https, 'request', mockSplitResponse(200, JSON.stringify({ token: "dp.st.tökén" }), "ö"));
+
+      const result = await oidcAuth("identity-123", async () => "oidc-token-456", "api.doppler.com");
+      assert.strictEqual(result, "dp.st.tökén");
+    });
+
+    it("oidcAuth() should return an error message whose character is split across chunks unchanged", async () => {
+      mock.method(https, 'request', mockSplitResponse(403, JSON.stringify({ messages: ["身份无效"] }), "份"));
+
+      await assert.rejects(
+        async () => await oidcAuth("identity-123", async () => "oidc-token-456", "api.doppler.com", { maxAttempts: 1 }),
+        { message: "Doppler API Error: 身份无效" }
+      );
+    });
+  });
 });

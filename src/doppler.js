@@ -130,11 +130,13 @@ async function _fetch(dopplerToken, dopplerProject, dopplerConfig, apiDomain) {
           timeout: REQUEST_TIMEOUT,
         },
         (res) => {
-          let payload = "";
-          res.on("data", (data) => (payload += data));
+          // Decode the body once at the end so a multi-byte character split across chunks stays intact
+          const chunks = [];
+          res.on("data", (data) => chunks.push(Buffer.from(data)));
           // A connection dropped mid-body errors the response, not the request
           res.on("error", (error) => reject(new Error(`Doppler API Error: ${error}`)));
           res.on("end", () => {
+            const payload = Buffer.concat(chunks).toString("utf8");
             if (res.statusCode === 200) {
               resolve(JSON.parse(payload).secrets);
             } else {
@@ -188,11 +190,13 @@ async function _oidcAuth(identityId, oidcToken, apiDomain) {
           timeout: REQUEST_TIMEOUT,
         },
         (res) => {
-          let payload = "";
-          res.on("data", (data) => (payload += data));
+          // Decode the body once at the end so a multi-byte character split across chunks stays intact
+          const chunks = [];
+          res.on("data", (data) => chunks.push(Buffer.from(data)));
           // A connection dropped mid-body errors the response, not the request
           res.on("error", (error) => reject(new Error(`Doppler API Error: ${error}`)));
           res.on("end", () => {
+            const payload = Buffer.concat(chunks).toString("utf8");
             if (res.statusCode === 200) {
               resolve(JSON.parse(payload).token);
             } else {
