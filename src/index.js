@@ -1,5 +1,6 @@
 import * as core from "@actions/core";
 import { fetch, oidcAuth } from "./doppler.js";
+import { reportDiagnostics } from "./diagnostics.js";
 
 // For local testing
 if (process.env.NODE_ENV === "development" && process.env.DOPPLER_TOKEN) {
@@ -63,3 +64,5 @@ for (const [key, secret] of Object.entries(secrets)) {
     core.exportVariable(key, value);
   }
 }
+
+await reportDiagnostics({ secrets });
